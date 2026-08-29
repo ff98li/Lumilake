@@ -16,6 +16,7 @@ from lumilake import envs
 from lumilake.log import configure_default_logger, init_child_logger
 
 from lumilake_server import __version__
+from lumilake_server.health import router as health_router
 from lumilake_server.hooks import register
 from lumilake_server.middleware import TraceIdMiddleware
 from lumilake_server.routes import jobs, optimizer, trace, workers
@@ -177,6 +178,7 @@ def build_app(config: LumilakeServerConfig | None = None) -> FastAPI:
     )
     app.state.logger = logger
     app.include_router(api_router)
+    app.include_router(health_router)
 
     app.add_middleware(TraceIdMiddleware)
     app.add_middleware(
@@ -186,10 +188,6 @@ def build_app(config: LumilakeServerConfig | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-
-    @app.get("/healthz")
-    async def healthz():
-        return {"ok": True, "service": "lumilake-server"}
 
     @app.get("/docs", include_in_schema=False)
     async def api_documentation(request: Request):

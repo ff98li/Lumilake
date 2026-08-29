@@ -1,3 +1,4 @@
+import hmac
 import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -43,6 +44,14 @@ async def authenticate_token(
                     "No IdentityProvider plugins registered; "
                     "LUMILAKE_REQUIRE_IDENTITY_PROVIDER is set."
                 ),
+            )
+        if envs.LUMILAKE_REQUIRE_API_KEY:
+            expected = envs.LUMILAKE_SERVER_API_KEY
+            if expected and raw_token and hmac.compare_digest(raw_token, expected):
+                return default_principal()
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing bearer token",
             )
         return default_principal()
 

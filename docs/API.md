@@ -4,7 +4,9 @@ The Lumilake server is a FastAPI app. A local deployment listens on `http://127.
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /healthz` | Server health check. |
+| `GET /livez` | Process liveness only. Does not probe downstream services. |
+| `GET /readyz` | Dependency-aware readiness. Returns `200` only when authenticated FlowMesh and lumid-data-app `/readyz` probes both succeed; otherwise returns `503` with per-dependency, secret-free status. |
+| `GET /healthz` | Compatibility alias for `/readyz` (not a static liveness response). |
 | `GET /docs` | Interactive API browser. |
 
 Versioned API routes live under `/api/v1`.
