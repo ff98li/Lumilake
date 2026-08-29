@@ -75,6 +75,30 @@ def flowmesh_for_server() -> AsyncFlowMesh:
     return flowmesh_for_token(envs.RUNTIME_TOKEN)
 
 
+async def flowmesh_is_ready(timeout_seconds: float) -> bool:
+    """Probe FlowMesh readiness without exposing the scheduler credential.
+
+    Keeping credential access in this module preserves the boundary enforced
+    for HTTP route code: routes may ask a yes/no readiness question but cannot
+    obtain or reuse the server's privileged SDK client.
+    """
+    headers: dict[str, str] = {}
+    if envs.RUNTIME_TOKEN:
+        headers["Authorization"] = f"Bearer {envs.RUNTIME_TOKEN}"
+    response = await _shared_http_client().get(
+        f"{envs.RUNTIME_ORCHESTRATOR_URL.rstrip('/')}/readyz",
+        headers=headers,
+        timeout=timeout_seconds,
+    )
+    if response.status_code != 200:
+        return False
+    try:
+        payload = response.json()
+    except ValueError:
+        return False
+    return isinstance(payload, dict) and payload.get("ok") is True
+
+
 async def close_current_loop_http_client() -> None:
     """Close the httpx client bound to the running event loop."""
     loop_id = id(asyncio.get_running_loop())

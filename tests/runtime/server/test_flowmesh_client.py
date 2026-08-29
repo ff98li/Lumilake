@@ -1,9 +1,45 @@
 import asyncio
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
 
 from lumilake_server.runtime import flowmesh_client
+
+
+@pytest.mark.asyncio
+async def test_readiness_probe_keeps_server_token_inside_client_module(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = AsyncMock()
+    client.get.return_value = httpx.Response(200, json={"ok": True})
+    monkeypatch.setattr(flowmesh_client, "_shared_http_client", lambda: client)
+    monkeypatch.setattr(
+        flowmesh_client.envs,
+        "RUNTIME_ORCHESTRATOR_URL",
+        "http://flowmesh.invalid",
+    )
+    monkeypatch.setattr(flowmesh_client.envs, "RUNTIME_TOKEN", "scheduler-secret")
+
+    ready = await flowmesh_client.flowmesh_is_ready(3.0)
+
+    assert ready is True
+    client.get.assert_awaited_once_with(
+        "http://flowmesh.invalid/readyz",
+        headers={"Authorization": "Bearer scheduler-secret"},
+        timeout=3.0,
+    )
+
+
+@pytest.mark.asyncio
+async def test_readiness_probe_rejects_non_ready_payload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = AsyncMock()
+    client.get.return_value = httpx.Response(200, json={"ok": False})
+    monkeypatch.setattr(flowmesh_client, "_shared_http_client", lambda: client)
+
+    assert await flowmesh_client.flowmesh_is_ready(3.0) is False
 
 
 @pytest.mark.asyncio

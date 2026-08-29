@@ -59,6 +59,10 @@ route handlers — those forward the per-request bearer.
 LUMILAKE_REQUIRE_IDENTITY_PROVIDER: bool = os.environ.get(
     "LUMILAKE_REQUIRE_IDENTITY_PROVIDER", ""
 ).strip().lower() in {"1", "true", "yes", "on"}
+LUMILAKE_REQUIRE_API_KEY: bool = os.environ.get(
+    "LUMILAKE_REQUIRE_API_KEY", ""
+).strip().lower() in {"1", "true", "yes", "on"}
+LUMILAKE_SERVER_API_KEY: str = os.environ.get("LUMILAKE_SERVER_API_KEY", "").strip()
 LUMILAKE_RECOVER_IN_FLIGHT_JOBS: bool = os.environ.get(
     "LUMILAKE_RECOVER_IN_FLIGHT_JOBS", "1"
 ).strip().lower() in {"1", "true", "yes", "on"}
@@ -145,6 +149,9 @@ LUMID_DATA_TIMEOUT_SECONDS: float = float(
 
 LUMILAKE_HTTP_TIMEOUT_SECONDS: float = float(
     os.environ.get("LUMILAKE_HTTP_TIMEOUT_SECONDS") or "300"
+)
+LUMILAKE_READINESS_TIMEOUT_SECONDS: float = float(
+    os.environ.get("LUMILAKE_READINESS_TIMEOUT_SECONDS") or "5"
 )
 LUMILAKE_LOG_DOWNLOAD_SPOOL_MAX_MB: int = int(
     os.environ.get("LUMILAKE_LOG_DOWNLOAD_SPOOL_MAX_MB") or "16"
@@ -309,6 +316,11 @@ def validate() -> None:
             "LUMILAKE_REQUIRE_IDENTITY_PROVIDER is set; the scheduler needs "
             "a server-internal FlowMesh credential for control-plane reads."
         )
+    if LUMILAKE_REQUIRE_API_KEY and not LUMILAKE_SERVER_API_KEY:
+        raise ValueError(
+            "LUMILAKE_SERVER_API_KEY is required when "
+            "LUMILAKE_REQUIRE_API_KEY is set"
+        )
     if LUMILAKE_SERVER_PORT <= 0:
         raise ValueError("LUMILAKE_SERVER_PORT must be a positive integer")
 
@@ -335,6 +347,8 @@ def validate() -> None:
         raise ValueError("LUMILAKE_OPTIMIZER_SUBPROCESS_TIMEOUT_SECONDS must be > 0")
     if LUMID_DATA_TIMEOUT_SECONDS <= 0:
         raise ValueError("LUMID_DATA_TIMEOUT_SECONDS must be > 0")
+    if LUMILAKE_READINESS_TIMEOUT_SECONDS <= 0:
+        raise ValueError("LUMILAKE_READINESS_TIMEOUT_SECONDS must be > 0")
     if LUMILAKE_HTTP_TIMEOUT_SECONDS <= 0:
         raise ValueError("LUMILAKE_HTTP_TIMEOUT_SECONDS must be > 0")
     if os.environ.get("LUMID_DATA_TOKEN") is None and RUNTIME_TOKEN is not None:
